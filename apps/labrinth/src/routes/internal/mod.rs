@@ -1,4 +1,5 @@
 pub(crate) mod admin;
+pub mod affiliates;
 pub mod billing;
 pub mod creator;
 pub mod flows;
@@ -24,6 +25,7 @@ pub fn config(cfg: &mut actix_web::web::ServiceConfig) {
             .configure(moderation::config)
             .configure(creator::config)
             .configure(featured::admin_config)
+            .configure(affiliates::config)
             // .configure(billing::config)
             .configure(gdpr::config)
             .configure(payment::config),

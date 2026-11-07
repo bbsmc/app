@@ -86,6 +86,13 @@
           >
             <SparklesIcon aria-hidden="true" />
           </NavStackItem>
+          <NavStackItem
+            v-if="auth?.user?.role === 'admin'"
+            link="/moderation/affiliates"
+            label="联机合作方"
+          >
+            <HeartHandshakeIcon aria-hidden="true" />
+          </NavStackItem>
         </NavStack>
       </aside>
     </div>
@@ -110,6 +117,7 @@ import StarIcon from "~/assets/images/utils/star.svg?component";
 import CoinsIcon from "~/assets/images/utils/coins.svg?component";
 import UserIcon from "~/assets/images/utils/user.svg?component";
 import ImageIcon from "~/assets/images/utils/image.svg?component";
+import HeartHandshakeIcon from "~/assets/images/utils/heart-handshake.svg?component";
 
 const auth = await useAuth();
 
