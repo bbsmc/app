@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                            INSERT INTO mods_affiliates (mod_id, name, code, link, updated_by)\n                            VALUES ($1, $2, $3, $4, $5)\n                            ON CONFLICT (mod_id) DO UPDATE\n                            SET name = EXCLUDED.name, code = EXCLUDED.code, link = EXCLUDED.link,\n                                updated_by = EXCLUDED.updated_by, updated_at = NOW()\n                            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "236396870f6b23ed3d0e881c68cdd44f757babf82416b28f9ddbf0e0c8aeb72a"
+}

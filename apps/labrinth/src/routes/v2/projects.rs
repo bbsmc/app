@@ -414,6 +414,13 @@ pub struct EditProject {
     pub issues_type: Option<i32>,
     /// 汉化追踪标记，仅管理员可设置
     pub translation_tracking: Option<bool>,
+
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "::serde_with::rust::double_option"
+    )]
+    pub affiliate: Option<Option<v3::projects::EditProjectAffiliate>>,
 }
 
 #[patch("{id}")]
@@ -525,6 +532,7 @@ pub async fn project_edit(
         wiki_open: v2_new_project.wiki_open,
         issues_type: v2_new_project.issues_type,
         translation_tracking: v2_new_project.translation_tracking,
+        affiliate: v2_new_project.affiliate,
     };
 
     // 这返回 204 或失败，所以我们不需要对其做任何处理

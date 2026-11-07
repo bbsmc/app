@@ -278,6 +278,36 @@
           type="checkbox"
         />
       </div>
+      <div v-if="isSuperAdmin" class="affiliate-fields">
+        <label for="affiliate-name">
+          <span class="label__title">联机合作方</span>
+          <span class="label__description">
+            填写后资源页的联机服务器广告会带上该资源，/server
+            页显示合作方名称与优惠码；名称和链接都清空即取消合作。
+          </span>
+        </label>
+        <input
+          id="affiliate-name"
+          v-model="affiliateName"
+          type="text"
+          maxlength="128"
+          placeholder="合作方名称"
+        />
+        <input
+          id="affiliate-code"
+          v-model="affiliateCode"
+          type="text"
+          maxlength="64"
+          placeholder="优惠码（可选）"
+        />
+        <input
+          id="affiliate-link"
+          v-model="affiliateLink"
+          type="text"
+          maxlength="2048"
+          placeholder="购买链接，https:// 开头"
+        />
+      </div>
       <div class="button-group">
         <button
           type="button"
@@ -385,6 +415,31 @@ const isAdminUser = computed(() => {
   return isStaff(auth.value?.user);
 });
 
+const isSuperAdmin = computed(() => auth.value?.user?.role === "admin");
+
+const affiliateName = ref(props.project.affiliate?.name ?? "");
+const affiliateCode = ref(props.project.affiliate?.code ?? "");
+const affiliateLink = ref(props.project.affiliate?.link ?? "");
+
+const affiliatePatch = computed(() => {
+  const name = affiliateName.value.trim();
+  const code = affiliateCode.value.trim();
+  const link = affiliateLink.value.trim();
+  if (!name && !link) return null;
+  return { name, code: code || null, link };
+});
+
+const hasAffiliateChanges = computed(() => {
+  const current = props.project.affiliate
+    ? {
+        name: props.project.affiliate.name,
+        code: props.project.affiliate.code || null,
+        link: props.project.affiliate.link,
+      }
+    : null;
+  return JSON.stringify(affiliatePatch.value) !== JSON.stringify(current);
+});
+
 // bbsmc 组织 ID 列表
 const BBSMC_ORG_IDS = ["87ze5gIz", "6FNyvmc5"];
 
@@ -440,9 +495,11 @@ const hasChanges = computed(() => {
   return Object.keys(patchData.value).length > 0 || deletedIcon.value || icon.value;
 });
 
-const hasAdminChanges = computed(() => {
-  return translationTracking.value !== (props.project.translation_tracking || false);
-});
+const hasTranslationChanges = computed(
+  () => translationTracking.value !== (props.project.translation_tracking || false),
+);
+
+const hasAdminChanges = computed(() => hasTranslationChanges.value || hasAffiliateChanges.value);
 
 const hasModifiedVisibility = () => {
   const originalVisibility = tags.value.approvedStatuses.includes(props.project.status)
@@ -467,17 +524,30 @@ const saveChanges = async () => {
 };
 
 const saveAdminChanges = async () => {
-  if (hasAdminChanges.value) {
-    await props.patchProject({
-      translation_tracking: translationTracking.value,
-    });
-    addNotification({
-      group: "main",
-      title: "超级管理员设置已保存",
-      text: translationTracking.value ? "已启用汉化追踪" : "已关闭汉化追踪",
-      type: "success",
-    });
+  if (!hasAdminChanges.value) return;
+  const patch = {};
+  if (hasTranslationChanges.value) {
+    patch.translation_tracking = translationTracking.value;
   }
+  if (hasAffiliateChanges.value) {
+    const affiliate = affiliatePatch.value;
+    if (affiliate && (!affiliate.name || !affiliate.link)) {
+      addNotification({
+        group: "main",
+        title: "无法保存",
+        text: "合作方名称和购买链接需要同时填写",
+        type: "error",
+      });
+      return;
+    }
+    patch.affiliate = affiliate;
+  }
+  await props.patchProject(patch);
+  addNotification({
+    group: "main",
+    title: "超级管理员设置已保存",
+    type: "success",
+  });
 };
 
 const showPreviewImage = (files) => {
@@ -560,5 +630,16 @@ svg {
 
 .button-group {
   justify-content: flex-start;
+}
+
+.affiliate-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  margin-top: var(--gap-md);
+
+  input[type="text"] {
+    max-width: 40rem;
+  }
 }
 </style>

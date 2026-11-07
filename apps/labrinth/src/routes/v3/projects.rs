@@ -359,6 +359,21 @@ pub struct EditProject {
 
     /// 汉化追踪标记，仅管理员可设置，且仅限 bbsmc-2 组织下的项目
     pub translation_tracking: Option<bool>,
+
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "::serde_with::rust::double_option"
+    )]
+    pub affiliate: Option<Option<EditProjectAffiliate>>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct EditProjectAffiliate {
+    pub name: String,
+    #[serde(default)]
+    pub code: Option<String>,
+    pub link: String,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1221,6 +1236,64 @@ pub async fn project_edit(
                 )
                 .execute(&mut *transaction)
                 .await?;
+            }
+
+            if let Some(affiliate) = &new_project.affiliate {
+                if !user.role.is_admin() {
+                    return Err(ApiError::CustomAuthentication(
+                        "只有管理员可以设置联机合作方!".to_string(),
+                    ));
+                }
+
+                match affiliate {
+                    Some(affiliate) => {
+                        let name = crate::util::validate::validate_text_len(
+                            &affiliate.name,
+                            "合作方名称",
+                            1,
+                            128,
+                        )?;
+                        let code = crate::util::validate::validate_text_len(
+                            affiliate.code.as_deref().unwrap_or(""),
+                            "优惠码",
+                            0,
+                            64,
+                        )?;
+                        let link = crate::util::validate::validate_site_link(
+                            &affiliate.link,
+                            "购买链接",
+                            false,
+                        )?;
+
+                        sqlx::query!(
+                            "
+                            INSERT INTO mods_affiliates (mod_id, name, code, link, updated_by)
+                            VALUES ($1, $2, $3, $4, $5)
+                            ON CONFLICT (mod_id) DO UPDATE
+                            SET name = EXCLUDED.name, code = EXCLUDED.code, link = EXCLUDED.link,
+                                updated_by = EXCLUDED.updated_by, updated_at = NOW()
+                            ",
+                            id as db_ids::ProjectId,
+                            name,
+                            code,
+                            link,
+                            db_ids::UserId::from(user.id).0,
+                        )
+                        .execute(&mut *transaction)
+                        .await?;
+                    }
+                    None => {
+                        sqlx::query!(
+                            "
+                            DELETE FROM mods_affiliates
+                            WHERE mod_id = $1
+                            ",
+                            id as db_ids::ProjectId,
+                        )
+                        .execute(&mut *transaction)
+                        .await?;
+                    }
+                }
             }
 
             // 检查新的描述和正文中是否仍引用了关联图片

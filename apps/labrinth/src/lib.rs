@@ -453,6 +453,7 @@ pub fn app_setup(
                                             translation_source: m.translation_source.clone(),
                                             incentive_enabled: m.incentive_enabled,
                                             is_paid: m.is_paid,
+                                            affiliate: None,
                                         };
                                         // println!("{:?}", inner);
 

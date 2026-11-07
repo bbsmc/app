@@ -4,6 +4,7 @@ use regex::Regex;
 use validator::{ValidationErrors, ValidationErrorsKind};
 
 use crate::models::pats::Scopes;
+use crate::routes::ApiError;
 
 lazy_static! {
     pub static ref RE_URL_SAFE: Regex =
@@ -197,4 +198,54 @@ pub fn validate_name(value: &str) -> Result<(), validator::ValidationError> {
     }
 
     Ok(())
+}
+
+pub fn validate_text_len(
+    raw: &str,
+    field: &str,
+    min_chars: usize,
+    max_chars: usize,
+) -> Result<String, ApiError> {
+    let value = raw.trim();
+    let len = value.chars().count();
+    if len < min_chars {
+        return Err(ApiError::InvalidInput(format!("{field}不能为空")));
+    }
+    if len > max_chars {
+        return Err(ApiError::InvalidInput(format!(
+            "{field}不能超过 {max_chars} 个字符"
+        )));
+    }
+    Ok(value.to_string())
+}
+
+pub fn validate_site_link(
+    raw: &str,
+    field: &str,
+    allow_http: bool,
+) -> Result<String, ApiError> {
+    const MAX_CHARS: usize = 2048;
+    let value = raw.trim();
+    if value.is_empty() {
+        return Err(ApiError::InvalidInput(format!("{field}不能为空")));
+    }
+    if value.chars().count() > MAX_CHARS {
+        return Err(ApiError::InvalidInput(format!(
+            "{field}不能超过 {MAX_CHARS} 个字符"
+        )));
+    }
+    if value.chars().any(|c| c.is_whitespace() || c == '\\') {
+        return Err(ApiError::InvalidInput(format!(
+            "{field}不能包含空白字符或反斜杠"
+        )));
+    }
+    let is_site_path = value.starts_with('/') && !value.starts_with("//");
+    let is_absolute = value.starts_with("https://")
+        || (allow_http && value.starts_with("http://"));
+    if !is_site_path && !is_absolute {
+        return Err(ApiError::InvalidInput(format!(
+            "{field}必须是以 / 开头的站内路径，或以 https:// 开头的完整地址"
+        )));
+    }
+    Ok(value.to_string())
 }

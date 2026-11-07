@@ -83,6 +83,8 @@ pub struct LegacyProject {
     /// 是否为付费资源
     pub is_paid: bool,
 
+    pub affiliate: Option<crate::models::v3::projects::ProjectAffiliate>,
+
     /// 当前用户是否已购买此项目
     /// - 已登录且已购买: Some(true)
     /// - 已登录未购买: Some(false)
@@ -286,6 +288,7 @@ impl LegacyProject {
             translation_tracker: data.translation_tracker.clone(),
             translation_source: data.translation_source.clone(),
             is_paid: data.is_paid,
+            affiliate: data.affiliate.clone(),
             user_has_purchased: data.user_has_purchased,
             price: data.price,
             validity_days: data.validity_days,

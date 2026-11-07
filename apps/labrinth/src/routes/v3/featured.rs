@@ -21,6 +21,7 @@ use crate::routes::ApiError;
 use crate::util::ext::get_image_content_type;
 use crate::util::img::{UploadImagePos, upload_image_optimized};
 use crate::util::routes::read_from_payload;
+use crate::util::validate::{validate_site_link, validate_text_len};
 
 const FEATURED_NAMESPACE: &str = "featured";
 const FEATURED_CACHE_KEY: &str = "all";
@@ -33,7 +34,6 @@ const FEATURED_IMAGE_TARGET_WIDTH: u32 = 1600;
 const TITLE_MAX_CHARS: usize = 128;
 const DESCRIPTION_MAX_CHARS: usize = 512;
 const BADGE_MAX_CHARS: usize = 32;
-const URL_MAX_CHARS: usize = 2048;
 
 type FeaturedMap = HashMap<String, Vec<FeaturedItem>>;
 
@@ -240,12 +240,12 @@ pub async fn admin_create_item(
 
     let body = body.into_inner();
     let section = validate_section(&body.section)?.to_string();
-    let title = validate_text(&body.title, "标题", 1, TITLE_MAX_CHARS)?;
+    let title = validate_text_len(&body.title, "标题", 1, TITLE_MAX_CHARS)?;
     let description =
-        validate_text(&body.description, "描述", 0, DESCRIPTION_MAX_CHARS)?;
-    let badge = validate_text(&body.badge, "角标", 0, BADGE_MAX_CHARS)?;
-    let image_url = validate_link(&body.image_url, "图片地址", false)?;
-    let link = validate_link(&body.link, "跳转链接", true)?;
+        validate_text_len(&body.description, "描述", 0, DESCRIPTION_MAX_CHARS)?;
+    let badge = validate_text_len(&body.badge, "角标", 0, BADGE_MAX_CHARS)?;
+    let image_url = validate_site_link(&body.image_url, "图片地址", false)?;
+    let link = validate_site_link(&body.link, "跳转链接", true)?;
     let project_id =
         resolve_optional_project(body.project_id.as_deref(), &pool, &redis)
             .await?;
@@ -296,20 +296,20 @@ pub async fn admin_update_item(
         .ok_or(ApiError::NotFound)?;
 
     if let Some(title) = &body.title {
-        item.title = validate_text(title, "标题", 1, TITLE_MAX_CHARS)?;
+        item.title = validate_text_len(title, "标题", 1, TITLE_MAX_CHARS)?;
     }
     if let Some(description) = &body.description {
         item.description =
-            validate_text(description, "描述", 0, DESCRIPTION_MAX_CHARS)?;
+            validate_text_len(description, "描述", 0, DESCRIPTION_MAX_CHARS)?;
     }
     if let Some(badge) = &body.badge {
-        item.badge = validate_text(badge, "角标", 0, BADGE_MAX_CHARS)?;
+        item.badge = validate_text_len(badge, "角标", 0, BADGE_MAX_CHARS)?;
     }
     if let Some(image_url) = &body.image_url {
-        item.image_url = validate_link(image_url, "图片地址", false)?;
+        item.image_url = validate_site_link(image_url, "图片地址", false)?;
     }
     if let Some(link) = &body.link {
-        item.link = validate_link(link, "跳转链接", true)?;
+        item.link = validate_site_link(link, "跳转链接", true)?;
     }
     if body.project_id.is_some() {
         item.project_id =
@@ -474,55 +474,6 @@ fn validate_section(raw: &str) -> Result<&str, ApiError> {
             section_keys_joined()
         )))
     }
-}
-
-fn validate_text(
-    raw: &str,
-    field: &str,
-    min_chars: usize,
-    max_chars: usize,
-) -> Result<String, ApiError> {
-    let value = raw.trim();
-    let len = value.chars().count();
-    if len < min_chars {
-        return Err(ApiError::InvalidInput(format!("{field}不能为空")));
-    }
-    if len > max_chars {
-        return Err(ApiError::InvalidInput(format!(
-            "{field}不能超过 {max_chars} 个字符"
-        )));
-    }
-    Ok(value.to_string())
-}
-
-fn validate_link(
-    raw: &str,
-    field: &str,
-    allow_http: bool,
-) -> Result<String, ApiError> {
-    let value = raw.trim();
-    if value.is_empty() {
-        return Err(ApiError::InvalidInput(format!("{field}不能为空")));
-    }
-    if value.chars().count() > URL_MAX_CHARS {
-        return Err(ApiError::InvalidInput(format!(
-            "{field}不能超过 {URL_MAX_CHARS} 个字符"
-        )));
-    }
-    if value.chars().any(|c| c.is_whitespace() || c == '\\') {
-        return Err(ApiError::InvalidInput(format!(
-            "{field}不能包含空白字符或反斜杠"
-        )));
-    }
-    let is_site_path = value.starts_with('/') && !value.starts_with("//");
-    let is_absolute = value.starts_with("https://")
-        || (allow_http && value.starts_with("http://"));
-    if !is_site_path && !is_absolute {
-        return Err(ApiError::InvalidInput(format!(
-            "{field}必须是以 / 开头的站内路径，或以 https:// 开头的完整地址"
-        )));
-    }
-    Ok(value.to_string())
 }
 
 async fn resolve_optional_project(

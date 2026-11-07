@@ -1214,6 +1214,7 @@ async fn project_create_inner(
             translation_tracker: None,
             translation_source: None,
             is_paid: project_create_data.is_paid,
+            affiliate: None,
             user_has_purchased: None, // 新创建的项目不返回购买状态
             price: project_create_data.price.map(rust_decimal::Decimal::from),
             validity_days: project_create_data.validity_days,

@@ -222,6 +222,7 @@ impl ProjectBuilder {
             translation_source: None,
             incentive_enabled: false,
             is_paid: self.is_paid,
+            affiliate: None,
         };
         project_struct.insert(&mut *transaction).await?;
 
@@ -305,6 +306,15 @@ pub struct Project {
     #[serde(default)]
     pub incentive_enabled: bool,
     pub is_paid: bool, // 是否为付费资源
+    #[serde(default)]
+    pub affiliate: Option<ProjectAffiliate>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ProjectAffiliate {
+    pub name: String,
+    pub code: String,
+    pub link: String,
 }
 
 impl Project {
@@ -377,6 +387,16 @@ impl Project {
             sqlx::query!(
                 "
                 DELETE FROM mods_gallery
+                WHERE mod_id = $1
+                ",
+                id as ProjectId
+            )
+            .execute(&mut **transaction)
+            .await?;
+
+            sqlx::query!(
+                "
+                DELETE FROM mods_affiliates
                 WHERE mod_id = $1
                 ",
                 id as ProjectId
@@ -917,6 +937,9 @@ impl Project {
                     m.webhook_sent, m.color, m.wiki_open, m.forum, m.translation_tracking, m.translation_tracker,
                     (SELECT slug FROM mods WHERE translation_tracker = m.slug AND m.slug IS NOT NULL LIMIT 1) as translation_source,
                     EXISTS(SELECT 1 FROM incentive_enabled_projects iep WHERE iep.project_id = m.id) AS \"incentive_enabled!\",
+                    (SELECT name FROM mods_affiliates WHERE mod_id = m.id) AS affiliate_name,
+                    (SELECT code FROM mods_affiliates WHERE mod_id = m.id) AS affiliate_code,
+                    (SELECT link FROM mods_affiliates WHERE mod_id = m.id) AS affiliate_link,
                     t.id thread_id, m.monetization_status monetization_status, m.is_paid,
                     ARRAY_AGG(DISTINCT c.category) filter (where c.category is not null and mc.is_additional is false) categories,
                     ARRAY_AGG(DISTINCT c.category) filter (where c.category is not null and mc.is_additional is true) additional_categories
@@ -994,6 +1017,14 @@ impl Project {
                                 translation_source: m.translation_source.clone(),
                                 incentive_enabled: m.incentive_enabled,
                                 is_paid: m.is_paid,
+                                affiliate: match (m.affiliate_name, m.affiliate_link) {
+                                    (Some(name), Some(link)) => Some(ProjectAffiliate {
+                                        name,
+                                        code: m.affiliate_code.unwrap_or_default(),
+                                        link,
+                                    }),
+                                    _ => None,
+                                },
                             },
                             categories: m.categories.unwrap_or_default(),
                             additional_categories: m.additional_categories.unwrap_or_default(),

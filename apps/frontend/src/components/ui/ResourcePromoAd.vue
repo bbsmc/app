@@ -29,11 +29,11 @@ type PromoVariant = "server" | "incentive";
 const props = withDefaults(
   defineProps<{
     variant?: PromoVariant;
-    affiliateKey?: string | null;
+    serverTarget?: string;
   }>(),
   {
     variant: "server",
-    affiliateKey: null,
+    serverTarget: "/server",
   },
 );
 
@@ -46,18 +46,8 @@ function close() {
   emit("dismiss");
 }
 
-const serverTarget = computed(() => {
-  const affiliateKey = props.affiliateKey || "LaotouY";
-
-  if (affiliateKey === "pcl") {
-    return "/pcl";
-  }
-
-  return `/server?aff=${encodeURIComponent(affiliateKey)}`;
-});
-
 const target = computed(() =>
-  props.variant === "incentive" ? "/legal/incentive-info" : serverTarget.value,
+  props.variant === "incentive" ? "/legal/incentive-info" : props.serverTarget,
 );
 
 const label = computed(() =>

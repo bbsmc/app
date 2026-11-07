@@ -1364,7 +1364,7 @@
 
         <ResourcePromoAd
           :variant="showServerPromotion ? 'server' : 'incentive'"
-          :affiliate-key="projectAffKey"
+          :server-target="serverPromotionLink"
           class="project-sidebar-ad"
         />
 
@@ -1785,7 +1785,6 @@ import ServerPromo from "~/components/ui/ServerPromo.vue";
 import ResourcePromoAd from "~/components/ui/ResourcePromoAd.vue";
 import PurchaseButton from "~/components/ui/PurchaseButton.vue";
 import { getVersionsToDisplay } from "~/helpers/projects.js";
-import { projectAffiliates } from "~/config/affiliates.ts";
 const data = useNuxtApp();
 const route = useNativeRoute();
 
@@ -1867,40 +1866,21 @@ const platformAccordion = ref();
 const WikiFatherAccordion = ref();
 
 // 组织级别的联机搭建配置
-const ORG_AFFILIATES = {
-  K1ZYxGDQ: "LaotouY",
-  "6FNyvmc5": "LaotouY",
-};
+const OWN_ORGANIZATION_IDS = ["K1ZYxGDQ", "6FNyvmc5"];
 
-// 获取项目的联机搭建 affiliate key
-const projectAffKey = computed(() => {
-  if (!project.value) return null;
-
-  // 首先检查项目级别的配置
-  const projectAff = projectAffiliates[project.value.id];
-  if (projectAff) return projectAff;
-
-  // 然后检查组织级别的配置
-  if (organization?.value?.id) {
-    const orgAff = ORG_AFFILIATES[organization.value.id];
-    if (orgAff) return orgAff;
-  }
-
-  return null;
-});
-
-const showServerPromotion = computed(() =>
-  Boolean(projectAffKey.value || project.value?.incentive_enabled),
+const hasServerAffiliate = computed(
+  () => Boolean(project.value?.affiliate) || OWN_ORGANIZATION_IDS.includes(organization?.value?.id),
 );
 
-const serverPromotionLink = computed(() => {
-  const affId = projectAffKey.value || "LaotouY";
-  if (affId === "pcl") {
-    return "/pcl";
-  }
+const showServerPromotion = computed(
+  () => hasServerAffiliate.value || Boolean(project.value?.incentive_enabled),
+);
 
-  return `/server?aff=${affId}`;
-});
+const serverPromotionLink = computed(() =>
+  project.value?.affiliate
+    ? `/server?project=${encodeURIComponent(project.value.slug ?? project.value.id)}`
+    : "/server",
+);
 const compatibilityMessages = defineMessages({
   title: {
     id: "project.about.compatibility.title",

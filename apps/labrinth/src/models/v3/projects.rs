@@ -133,6 +133,8 @@ pub struct Project {
     /// 是否为付费资源
     pub is_paid: bool,
 
+    pub affiliate: Option<ProjectAffiliate>,
+
     /// 当前用户是否已购买此项目
     /// - 已登录且已购买: Some(true)
     /// - 已登录未购买: Some(false)
@@ -281,6 +283,7 @@ impl From<QueryProject> for Project {
             translation_tracker: m.translation_tracker.clone(),
             translation_source: m.translation_source.clone(),
             is_paid: m.is_paid,
+            affiliate: m.affiliate.clone().map(ProjectAffiliate::from),
             // 默认为 None，需要在路由层根据用户登录状态设置
             user_has_purchased: None,
             price: None,
@@ -1234,4 +1237,25 @@ pub struct PaginatedItems<T> {
     pub offset: usize,
     pub limit: usize,
     pub total_hits: usize,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ProjectAffiliate {
+    pub name: String,
+    pub code: Option<String>,
+    pub link: String,
+}
+
+impl From<crate::database::models::project_item::ProjectAffiliate>
+    for ProjectAffiliate
+{
+    fn from(
+        value: crate::database::models::project_item::ProjectAffiliate,
+    ) -> Self {
+        Self {
+            name: value.name,
+            code: Some(value.code).filter(|c| !c.is_empty()),
+            link: value.link,
+        }
+    }
 }

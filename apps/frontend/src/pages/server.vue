@@ -230,14 +230,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { ref, computed } from "vue";
+import { useRoute } from "vue-router";
 import { ButtonStyled } from "@modrinth/ui";
 import { isDarkTheme } from "~/plugins/theme/themes.ts";
-import { getCreatorByKey } from "~/config/affiliates.ts";
 import serverQrcode from "~/assets/images/server_qrcode.png";
 
-const router = useRouter();
 const route = useRoute();
 
 // 获取当前主题并设置CSS变量
@@ -256,11 +254,30 @@ const themeVars = computed(() => {
   }
 });
 
-// 获取 aff 参数
-const aff = computed(() => {
-  const value = route.query.aff;
-  return (Array.isArray(value) ? value[0] : value) || "LaotouY";
+const DEFAULT_AFFILIATE = {
+  name: "BBSMC",
+  code: "BBSMC",
+  link: "https://item.taobao.com/item.htm?ft=t&id=791787996763",
+  isOrganization: true,
+};
+
+const affiliateProjectKey = computed(() => {
+  const value = route.query.project;
+  return (Array.isArray(value) ? value[0] : value) || null;
 });
+
+const { data: affiliateProject } = await useAsyncData(
+  "server-affiliate-project",
+  async () => {
+    if (!affiliateProjectKey.value) return null;
+    try {
+      return await useBaseFetch(`project/${encodeURIComponent(affiliateProjectKey.value)}`);
+    } catch {
+      return null;
+    }
+  },
+  { watch: [affiliateProjectKey], default: () => null },
+);
 
 // EPYC型套餐
 const epycPlans = [
@@ -299,16 +316,20 @@ const enthusiastPlans = [
   },
 ];
 
-const cf = computed(() => getCreatorByKey(aff.value));
+const cf = computed(() => {
+  const affiliate = affiliateProject.value?.affiliate;
+  return affiliate
+    ? {
+        name: affiliate.name,
+        code: affiliate.code ?? "",
+        link: affiliate.link,
+        isOrganization: false,
+      }
+    : DEFAULT_AFFILIATE;
+});
 
 // 手机淘宝二维码弹窗状态
 const showMobileQR = ref(false);
-
-onMounted(() => {
-  if (cf.value == null) {
-    router.push("/");
-  }
-});
 </script>
 
 <style scoped>
